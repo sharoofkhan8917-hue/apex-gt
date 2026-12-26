@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff4b2b'/%3E%3Ctext x='50%25' y='56%25' font-size='34' font-family='sans-serif' font-weight='900' font-style='italic' fill='white' text-anchor='middle' dominant-baseline='middle'%3EGT%3C/text%3E%3C/svg%3E" />
+  <title>APEX GT — Realistic 3D Car Racing</title>
+  <style>
+    :root {
+      --accent: #ff4b2b;
+      --accent2: #ff8e2b;
+      --cyan: #00d8ff;
+      --glass: rgba(12, 15, 22, 0.56);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f4f6fa;
+      --muted: rgba(235, 240, 250, 0.65);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0b0e14;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: var(--text);
+    }
+    #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    #viewport canvas { display: block; width: 100%; height: 100%; }
+
+    .hidden { display: none !important; }
+
+    /* Subtle peripheral speed tunnel vignette */
+    #speed-vignette {
+      position: fixed; inset: 0; pointer-events: none; opacity: 0;
+      transition: opacity 0.15s ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(0, 12, 28, 0.68) 100%);
+      z-index: 4;
+    }
+
+    /* Garage / Title Overlay — floats left so center-right showcases the car! */
+    #menu-overlay {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; align-items: flex-end; justify-content: flex-start;
+      padding: clamp(20px, 4vw, 52px);
+      background: linear-gradient(95deg, rgba(6, 9, 14, 0.72) 0%, rgba(6, 9, 14, 0.25) 45%, transparent 72%);
+      pointer-events: none;
+    }
+    .menu-card {
+      pointer-events: auto;
+      width: min(390px, 92vw);
+      padding: 28px 28px 24px;
+      border-radius: 22px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+    }
+    .brand-tag {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(255, 75, 43, 0.18);
+      border: 1px solid rgba(255, 75, 43, 0.45);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: #ff8c72;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 54px; line-height: 0.92; font-weight: 900;
+      font-style: italic; letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #ffffff 35%, #ffc799 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .subtitle {
+      font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase;
+      color: var(--muted); margin: 8px 0 20px; font-weight: 600;
+    }
+    .section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--muted); margin: 14px 0 8px;
+    }
+    .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+    .swatch {
+      width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.28);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .swatch:hover { transform: scale(1.12); }
+    .swatch.active {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px rgba(255, 75, 43, 0.75);
+      transform: scale(1.1);
+    }
+    .pills { display: flex; gap: 7px; flex-wrap: wrap; }
+    .pill {
+      padding: 7px 12px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.06);
+      color: var(--text); font-size: 12px; font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .pill:hover { background: rgba(255,255,255,0.14); }
+    .pill.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-color: transparent; color: #fff;
+    }
+    .cta-row { display: flex; gap: 10px; margin-top: 22px; }
+    .btn-primary {
+      flex: 1.4; padding: 14px 18px; border-radius: 14px; border: none; cursor: pointer;
+      font-size: 15px; font-weight: 900; letter-spacing: 0.08em; font-style: italic;
+      text-transform: uppercase; color: #fff;
+      background: linear-gradient(135deg, #ff3d22, #ff8811);
+      box-shadow: 0 10px 28px rgba(255, 75, 43, 0.45);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-secondary {
+      flex: 1; padding: 14px 12px; border-radius: 14px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.08);
+      color: var(--text); font-size: 12px; font-weight: 700;
+      transition: background 0.15s ease;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.16); }
+    .glb-note {
+      margin-top: 10px; font-size: 11px; color: var(--muted); line-height: 1.4;
+    }
+    #glb-controls { display: flex; gap: 8px; margin-top: 10px; }
+    .tiny-btn {
+      padding: 6px 10px; border-radius: 9px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: rgba(0,216,255,0.16); color: #bff2ff; cursor: pointer;
+    }
+
+    /* Racing HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+    .hud-tl {
+      position: absolute; top: 20px; left: 22px;
+      display: flex; gap: 14px; align-items: stretch;
+    }
+    .hud-card {
+      padding: 11px 16px; border-radius: 14px;
+      background: var(--glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+    }
+    .pos-box { display: flex; align-items: baseline; gap: 2px; min-width: 82px; justify-content: center; }
+    #hud-pos-num { font-size: 40px; font-weight: 900; font-style: italic; line-height: 1; }
+    #hud-pos-sup { font-size: 13px; font-weight: 800; color: var(--accent2); }
+    .pos-of { font-size: 13px; color: var(--muted); font-weight: 700; margin-left: 3px; }
+    .meta-grid { display: flex; gap: 16px; align-items: center; }
+    .meta-item span { display: block; font-size: 9px; letter-spacing: 0.14em; color: var(--muted); font-weight: 700; }
+    .meta-item strong { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .hud-tr {
+      position: absolute; top: 20px; right: 22px;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    }
+    .hud-actions { display: flex; gap: 8px; pointer-events: auto; }
+    .icon-btn {
+      padding: 7px 11px; border-radius: 10px; cursor: pointer;
+      background: var(--glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.18); }
+    #minimap {
+      width: 148px; height: 148px; border-radius: 16px;
+      background: rgba(10, 13, 20, 0.56);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+    }
+
+    /* Bottom-right Tachometer + Digital Speedo */
+    .hud-br {
+      position: absolute; bottom: 20px; right: 22px;
+      width: 210px; padding: 14px 18px 16px;
+      border-radius: 20px; background: var(--glass);
+      backdrop-filter: blur(14px); border: 1px solid var(--border);
+    }
+    .tacho-wrap { position: relative; width: 174px; height: 96px; margin: 0 auto; }
+    .tacho-svg { width: 100%; height: 100%; overflow: visible; }
+    .speed-readout {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      display: flex; align-items: flex-end; justify-content: center; gap: 8px;
+    }
+    #hud-speed {
+      font-size: 46px; font-weight: 900; font-style: italic; line-height: 0.92;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
+    }
+    .speed-right { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 4px; }
+    #hud-gear {
+      width: 28px; height: 28px; border-radius: 7px;
+      display: grid; place-items: center;
+      font-size: 15px; font-weight: 900;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+    }
+    .kmh-label { font-size: 9px; font-weight: 800; letter-spacing: 0.14em; color: var(--muted); }
+    .nitro-row { margin-top: 10px; }
+    .nitro-label { display: flex; justify-content: space-between; font-size: 9px; font-weight: 800; letter-spacing: 0.12em; color: var(--cyan); margin-bottom: 4px; }
+    .nitro-track { width: 100%; height: 7px; border-radius: 99px; background: rgba(255,255,255,0.14); overflow: hidden; }
+    #nitro-fill {
+      height: 100%; width: 100%;
+      background: linear-gradient(90deg, #0088ff, #00f2ff);
+      transition: width 0.06s linear;
+    }
+    #nitro-fill.active { box-shadow: 0 0 14px #00f2ff; filter: brightness(1.3); }
+
+    /* Bottom-left Controls legend */
+    .hud-bl {
+      position: absolute; bottom: 20px; left: 22px;
+      padding: 8px 13px; border-radius: 12px;
+      background: rgba(10, 13, 20, 0.45); border: 1px solid rgba(255,255,255,0.1);
+      font-size: 11px; color: var(--muted); font-weight: 600;
+      display: flex; gap: 11px;
+    }
+    kbd {
+      display: inline-block; padding: 1px 6px; border-radius: 5px;
+      background: rgba(255,255,255,0.14); color: #fff;
+      font-family: inherit; font-size: 10px; font-weight: 800; margin-right: 3px;
+    }
+
+    /* Countdown + Wrong Way + Toast */
+    #countdown {
+      position: fixed; inset: 0; z-index: 15; pointer-events: none;
+      display: grid; place-items: center;
+      font-size: clamp(92px, 16vw, 175px); font-weight: 900; font-style: italic;
+      color: #fff; text-shadow: 0 0 55px rgba(255, 65, 30, 0.9);
+      opacity: 0; transform: scale(1.2); transition: opacity 0.16s ease, transform 0.2s ease;
+    }
+    #countdown.visible { opacity: 1; transform: scale(1); }
+    #countdown.go { color: #3dff85; text-shadow: 0 0 55px rgba(32, 255, 110, 0.95); }
+
+    #wrong-way {
+      position: fixed; top: 105px; left: 50%; transform: translateX(-50%);
+      padding: 8px 22px; border-radius: 999px;
+      background: rgba(220, 20, 20, 0.88); color: #fff;
+      font-size: 14px; font-weight: 900; letter-spacing: 0.18em; z-index: 16;
+      box-shadow: 0 8px 30px rgba(255,0,0,0.45);
+    }
+
+    #toast {
+      position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-14px);
+      padding: 9px 18px; border-radius: 999px;
+      background: rgba(14, 18, 28, 0.88); border: 1px solid rgba(255,255,255,0.2);
+      font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+      z-index: 35; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Modal Overlays (Pause / Finish) */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 28;
+      display: grid; place-items: center;
+      background: rgba(6, 9, 14, 0.58); backdrop-filter: blur(8px);
+    }
+    .modal-card {
+      width: min(400px, 90vw); padding: 28px; border-radius: 22px;
+      background: rgba(14, 18, 26, 0.86); border: 1px solid var(--border);
+      text-align: center; box-shadow: 0 24px 70px rgba(0,0,0,0.6);
+    }
+    .modal-card h2 { font-size: 32px; font-weight: 900; font-style: italic; margin-bottom: 10px; }
+    .finish-stats { display: flex; justify-content: space-around; margin: 16px 0; }
+    .finish-stats span { display: block; font-size: 10px; color: var(--muted); letter-spacing: 0.14em; }
+    .finish-stats strong { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    #leaderboard { display: flex; flex-direction: column; gap: 7px; margin: 16px 0 22px; }
+    .lb-row {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      border-radius: 11px; background: rgba(255,255,255,0.06); font-size: 13px; font-weight: 700;
+    }
+    .lb-row.me { background: rgba(255, 75, 43, 0.24); border: 1px solid rgba(255,75,43,0.5); }
+    .lb-pos { width: 20px; color: var(--accent2); font-weight: 900; }
+    .lb-swatch { width: 12px; height: 12px; border-radius: 50%; }
+    .lb-name { flex: 1; text-align: left; }
+    .lb-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+    .modal-btns { display: flex; flex-direction: column; gap: 10px; }
+
+    /* Drag & Drop GLB Overlay */
+    #drop-banner {
+      position: fixed; inset: 16px; z-index: 40;
+      display: grid; place-items: center;
+      border-radius: 22px; border: 3px dashed var(--cyan);
+      background: rgba(5, 18, 30, 0.78); backdrop-filter: blur(8px);
+      font-size: 24px; font-weight: 800; color: var(--cyan); pointer-events: none;
+    }
+
+    /* Touch Controls (only coarse pointers) */
+    #touch-controls { display: none; }
+    @media (pointer: coarse), (max-width: 720px) {
+      .hud-bl { display: none; }
+      #touch-controls {
+        display: flex; position: fixed; bottom: 16px; left: 16px; right: 16px;
+        justify-content: space-between; z-index: 12; pointer-events: none;
+      }
+      .t-group { display: flex; gap: 10px; pointer-events: auto; align-items: flex-end; }
+      .t-btn {
+        width: 56px; height: 56px; border-radius: 50%;
+        background: rgba(15, 20, 30, 0.58); border: 1px solid rgba(255,255,255,0.28);
+        color: #fff; font-size: 20px; font-weight: 900; backdrop-filter: blur(8px);
+        display: grid; place-items: center; touch-action: none;
+      }
+      .t-btn.active { background: rgba(255, 75, 43, 0.65); }
+      .t-btn.sm { width: 46px; height: 46px; font-size: 11px; }
+      .hud-br { bottom: 86px; width: 175px; padding: 10px 12px; }
+      #minimap { width: 104px; height: 104px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="speed-vignette"></div>
+  <input id="glb-file-input" type="file" accept=".glb,.gltf" class="hidden" />
+
+  <!-- Garage / Title Overlay -->
+  <div id="menu-overlay">
+    <div class="menu-card">
+      <div class="brand-tag">● WebGL2 PBR • Meshy GLB Ready</div>
+      <div class="title">APEX GT</div>
+      <div class="subtitle">Monte Vista Grand Prix</div>
+
+      <div class="section-label">Supercar Finish</div>
+      <div id="paint-swatches" class="swatches"></div>
+
+      <div class="section-label">Lighting & Sky</div>
+      <div id="mood-pills" class="pills"></div>
+
+      <div class="cta-row">
+        <button id="btn-start" class="btn-primary">Race Now</button>
+        <button id="btn-load-glb" class="btn-secondary">Load Meshy GLB</button>
+      </div>
+      <div id="glb-controls" class="hidden">
+        <button id="btn-glb-rotate" class="tiny-btn">↻ Rotate 90°</button>
+        <button id="btn-glb-reset" class="tiny-btn">Reset Car</button>
+      </div>
+      <div class="glb-note">Drop any Meshy <strong>.glb / .gltf</strong> supercar model anywhere to drive it with real PBR reflections, shadows & physics.</div>
+    </div>
+  </div>
+
+  <!-- Racing HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-tl">
+      <div class="hud-card pos-box">
+        <span id="hud-pos-num">4</span><span id="hud-pos-sup">TH</span><span class="pos-of">/4</span>
+      </div>
+      <div class="hud-card meta-grid">
+        <div class="meta-item"><span>LAP</span><strong id="hud-lap">1/3</strong></div>
+        <div class="meta-item"><span>TIME</span><strong id="hud-timer">00:00.00</strong></div>
+        <div class="meta-item"><span>BEST</span><strong id="hud-best">--:--.--</strong></div>
+      </div>
+    </div>
+
+    <div class="hud-tr">
+      <div class="hud-actions">
+        <button id="btn-hud-glb" class="icon-btn" title="Load Meshy GLB">GLB</button>
+        <button id="btn-cam" class="icon-btn" title="Switch Camera (C)">CAM</button>
+        <button id="btn-mute" class="icon-btn" title="Mute Audio (M)">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (P)">⏸</button>
+      </div>
+      <canvas id="minimap" width="160" height="160"></canvas>
+    </div>
+
+    <div class="hud-bl">
+      <span><kbd>WASD</kbd> Drive</span>
+      <span><kbd>SPACE</kbd> Drift</span>
+      <span><kbd>SHIFT</kbd> Nitro</span>
+      <span><kbd>C</kbd> Cam</span>
+      <span><kbd>R</kbd> Reset</span>
+    </div>
+
+    <div class="hud-br">
+      <div class="tacho-wrap">
+        <svg class="tacho-svg" viewBox="0 0 200 112">
+          <path d="M 18 100 A 84 84 0 0 1 182 100" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="11" stroke-linecap="round"/>
+          <path id="rpm-arc" d="M 18 100 A 84 84 0 0 1 182 100" fill="none" stroke="#00d8ff" stroke-width="11" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="220"/>
+        </svg>
+        <div class="speed-readout">
+          <span id="hud-speed">000</span>
+          <div class="speed-right">
+            <span id="hud-gear">1</span>
+            <span class="kmh-label">KM/H</span>
+          </div>
+        </div>
+      </div>
+      <div class="nitro-row">
+        <div class="nitro-label"><span>NITRO</span><span>SHIFT</span></div>
+        <div class="nitro-track"><div id="nitro-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls">
+    <div class="t-group">
+      <div id="t-left" class="t-btn">◀</div>
+      <div id="t-right" class="t-btn">▶</div>
+    </div>
+    <div class="t-group">
+      <div id="t-drift" class="t-btn sm">DRF</div>
+      <div id="t-nitro" class="t-btn sm">NOS</div>
+      <div id="t-brake" class="t-btn sm">BRK</div>
+      <div id="t-gas" class="t-btn">GAS</div>
+    </div>
+  </div>
+
+  <div id="countdown"></div>
+  <div id="wrong-way" class="hidden">▲ WRONG WAY ▲</div>
+  <div id="toast"></div>
+  <div id="drop-banner" class="hidden">Drop Meshy .GLB / .GLTF Supercar Model</div>
+
+  <!-- Pause Modal -->
+  <div id="pause-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>PAUSED</h2>
+      <div class="modal-btns">
+        <button id="btn-resume" class="btn-primary">Resume Race</button>
+        <button id="btn-pause-restart" class="btn-secondary">Restart Race</button>
+        <button id="btn-pause-menu" class="btn-secondary">Return to Garage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Modal -->
+  <div id="finish-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="brand-tag" style="margin:0 auto 10px;">RACE FINISHED</div>
+      <h2 id="finish-rank">1ST</h2>
+      <div class="finish-stats">
+        <div><span>TOTAL TIME</span><strong id="finish-time">00:00.00</strong></div>
+        <div><span>BEST LAP</span><strong id="finish-best">--:--.--</strong></div>
+      </div>
+      <div id="leaderboard"></div>
+      <div class="modal-btns">
+        <button id="btn-restart" class="btn-primary">Race Again</button>
+        <button id="btn-finish-menu" class="btn-secondary">Garage</button>
+      </div>
+    </div>
+  </div>
+
+  <script>/*__INLINE_BUNDLE__*/</script>
+</body>
+</html>
