@@ -279,6 +279,19 @@
       font-size: 24px; font-weight: 800; color: var(--cyan); pointer-events: none;
     }
 
+    /* Loading overlay */
+    #loader-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; background: radial-gradient(circle at center, #161b26 0%, #090b10 100%);
+      transition: opacity 0.45s ease;
+    }
+    #loader-overlay.done { opacity: 0; pointer-events: none; }
+    .loader-title { font-size: 46px; font-weight: 900; font-style: italic; letter-spacing: -0.04em; background: linear-gradient(135deg,#fff,#ffb07c); -webkit-background-clip:text; background-clip:text; color:transparent; }
+    .loader-bar { width: min(320px, 76vw); height: 5px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    #loader-fill { height: 100%; width: 6%; background: linear-gradient(90deg, #ff3d22, #ff9922); transition: width 0.2s ease; }
+    #loader-status { font-size: 12px; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+
     /* Touch Controls (only coarse pointers) */
     #touch-controls { display: none; }
     @media (pointer: coarse), (max-width: 720px) {
@@ -302,6 +315,11 @@
   </style>
 </head>
 <body>
+  <div id="loader-overlay">
+    <div class="loader-title">APEX GT</div>
+    <div class="loader-bar"><div id="loader-fill"></div></div>
+    <div id="loader-status">Initializing WebGL2 PBR Engine...</div>
+  </div>
   <div id="viewport"></div>
   <div id="speed-vignette"></div>
   <input id="glb-file-input" type="file" accept=".glb,.gltf" class="hidden" />
@@ -309,14 +327,14 @@
   <!-- Garage / Title Overlay -->
   <div id="menu-overlay">
     <div class="menu-card">
-      <div class="brand-tag">● WebGL2 PBR • Meshy GLB Ready</div>
+      <div class="brand-tag">● Ferrari 458 PBR • Poly Haven HDRI</div>
       <div class="title">APEX GT</div>
       <div class="subtitle">Monte Vista Grand Prix</div>
 
-      <div class="section-label">Supercar Finish</div>
+      <div class="section-label">Ferrari Finish</div>
       <div id="paint-swatches" class="swatches"></div>
 
-      <div class="section-label">Lighting & Sky</div>
+      <div class="section-label">Photographic Sky</div>
       <div id="mood-pills" class="pills"></div>
 
       <div class="cta-row">
@@ -327,7 +345,7 @@
         <button id="btn-glb-rotate" class="tiny-btn">↻ Rotate 90°</button>
         <button id="btn-glb-reset" class="tiny-btn">Reset Car</button>
       </div>
-      <div class="glb-note">Drop any Meshy <strong>.glb / .gltf</strong> supercar model anywhere to drive it with real PBR reflections, shadows & physics.</div>
+      <div class="glb-note">Drop any Meshy <strong>.glb / .gltf</strong> car to drive it on track.<br/><span style="opacity:0.68">Ferrari 458 Italia by vicent091036 (CC BY 4.0) · Poly Haven CC0</span></div>
     </div>
   </div>
 

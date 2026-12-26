@@ -15,8 +15,12 @@ function fmtTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
 }
 
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   const $ = (id) => document.getElementById(id);
+
+  const loaderEl = $('loader-overlay');
+  const loaderFill = $('loader-fill');
+  const loaderStatus = $('loader-status');
 
   const menuEl = $('menu-overlay');
   const hudEl = $('hud');
@@ -52,6 +56,10 @@ window.addEventListener('DOMContentLoaded', () => {
 
   const ui = {
     showToast,
+    setLoadProgress(fraction, text) {
+      if (loaderFill) loaderFill.style.width = `${Math.round(Math.min(1, Math.max(0.05, fraction)) * 100)}%`;
+      if (loaderStatus && text) loaderStatus.textContent = text;
+    },
     onRaceStart() {
       menuEl.classList.add('hidden');
       finishEl.classList.add('hidden');
@@ -120,8 +128,19 @@ window.addEventListener('DOMContentLoaded', () => {
     },
   };
 
-  const game = initGame(ui);
+  let game;
+  try {
+    game = await initGame(ui);
+  } catch (err) {
+    console.error(err);
+    if (loaderStatus) loaderStatus.textContent = 'Error loading 3D assets — check console';
+    return;
+  }
   window.__APEX_GT__ = game;
+  if (loaderEl) {
+    loaderEl.classList.add('done');
+    setTimeout(() => loaderEl.remove(), 550);
+  }
 
   // Populate Paint Swatches
   const swatchesEl = $('paint-swatches');

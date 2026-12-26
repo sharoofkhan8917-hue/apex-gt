@@ -11,6 +11,7 @@ const result = await esbuild.build({
   minify: true,
   format: 'iife',
   target: ['es2020'],
+  define: { 'import.meta.url': 'window.location.href' },
   write: false,
 });
 

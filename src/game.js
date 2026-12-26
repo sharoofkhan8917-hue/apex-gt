@@ -1,84 +1,77 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { createSupercar, PAINT_PRESETS } from './car.js';
+import { createSupercar, PAINT_PRESETS, preloadCarAssets } from './car.js';
 import { createTrack, TRACK_HALF_WIDTH, WALL_OFFSET } from './track.js';
 import { EffectsManager } from './effects.js';
 import { RaceAudio } from './audio.js';
 
 const TOTAL_LAPS = 3;
-const CAR_HALF_LENGTH = 2.2;
 const CAR_HALF_WIDTH = 1.05;
 
 const MOODS = {
   golden: {
-    label: 'Golden Hour',
-    elevation: 13,
-    azimuth: 146,
-    rayleigh: 1.65,
-    mieCoefficient: 0.0055,
-    mieDirectionalG: 0.82,
-    cloudCoverage: 0.36,
-    cloudDensity: 0.42,
-    sunColor: 0xffd09b,
-    sunIntensity: 2.35,
-    hemiSky: 0xffe0ba,
-    hemiGround: 0x2d2922,
-    hemiIntensity: 0.56,
-    fogColor: 0xc89a78,
-    fogDensity: 0.00068,
-    exposure: 0.86,
-    bloomStrength: 0.16,
-    bloomThreshold: 2.1,
-    lampIntensity: 1.4,
-    headlightIntensity: 14,
+    label: 'Golden Sunset',
+    hdri: './assets/hdri_golden.hdr',
+    elevation: 14,
+    azimuth: 140,
+    sunColor: 0xffc688,
+    sunIntensity: 2.1,
+    hemiSky: 0xffd2a4,
+    hemiGround: 0x26211c,
+    hemiIntensity: 0.42,
+    bgIntensity: 0.7,
+    envIntensity: 1.0,
+    fogColor: 0x9b755c,
+    fogDensity: 0.00042,
+    exposure: 0.82,
+    bloomStrength: 0.09,
+    bloomThreshold: 2.8,
+    lampIntensity: 1.8,
+    headlightIntensity: 18,
   },
   day: {
     label: 'Alpine Day',
+    hdri: './assets/hdri_day.hdr',
     elevation: 44,
     azimuth: 122,
-    rayleigh: 1.2,
-    mieCoefficient: 0.003,
-    mieDirectionalG: 0.78,
-    cloudCoverage: 0.32,
-    cloudDensity: 0.36,
     sunColor: 0xfff8eb,
-    sunIntensity: 2.25,
-    hemiSky: 0x9ed0ff,
-    hemiGround: 0x38422d,
-    hemiIntensity: 0.62,
-    fogColor: 0xaec9e2,
-    fogDensity: 0.00052,
-    exposure: 0.88,
-    bloomStrength: 0.1,
-    bloomThreshold: 2.4,
+    sunIntensity: 2.2,
+    hemiSky: 0xa2d2ff,
+    hemiGround: 0x35402c,
+    hemiIntensity: 0.55,
+    bgIntensity: 0.88,
+    envIntensity: 1.1,
+    fogColor: 0xa5c0d8,
+    fogDensity: 0.00046,
+    exposure: 0.90,
+    bloomStrength: 0.08,
+    bloomThreshold: 2.5,
     lampIntensity: 0.1,
     headlightIntensity: 0,
   },
   dusk: {
-    label: 'Cyber Dusk',
-    elevation: 2.2,
+    label: 'Twilight Dusk',
+    hdri: './assets/hdri_dusk.hdr',
+    elevation: 5,
     azimuth: 162,
-    rayleigh: 2.8,
-    mieCoefficient: 0.012,
-    mieDirectionalG: 0.85,
-    cloudCoverage: 0.46,
-    cloudDensity: 0.52,
-    sunColor: 0xff8252,
-    sunIntensity: 1.25,
-    hemiSky: 0x5c72ba,
-    hemiGround: 0x1c2030,
-    hemiIntensity: 0.58,
-    fogColor: 0x242842,
-    fogDensity: 0.00125,
-    exposure: 1.04,
-    bloomStrength: 0.28,
-    bloomThreshold: 1.35,
-    lampIntensity: 4.2,
-    headlightIntensity: 70,
+    sunColor: 0xff8b5c,
+    sunIntensity: 1.35,
+    hemiSky: 0x6274b5,
+    hemiGround: 0x1a1d28,
+    hemiIntensity: 0.52,
+    bgIntensity: 0.82,
+    envIntensity: 1.0,
+    fogColor: 0x2d324c,
+    fogDensity: 0.00095,
+    exposure: 1.05,
+    bloomStrength: 0.25,
+    bloomThreshold: 1.3,
+    lampIntensity: 4.5,
+    headlightIntensity: 78,
   },
 };
 
@@ -96,20 +89,19 @@ function normAngle(a) {
   return a;
 }
 
-export function initGame(ui) {
+export async function initGame(ui) {
   const container = document.getElementById('viewport');
   const width = window.innerWidth;
   const height = window.innerHeight;
 
-  // WebGL2 Renderer with ACESFilmic tone mapping (Unreal-style dynamic range)
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
   });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = MOODS.golden.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -118,93 +110,74 @@ export function initGame(ui) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(MOODS.golden.fogColor, MOODS.golden.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(60, width / height, 0.2, 1600);
+  const camera = new THREE.PerspectiveCamera(56, width / height, 0.2, 1600);
 
-  // Post-processing composer (RenderPass -> UnrealBloomPass -> OutputPass)
   const composer = new EffectComposer(renderer);
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
+  composer.addPass(new RenderPass(scene, camera));
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(width, height),
     MOODS.golden.bloomStrength,
-    0.55,
+    0.42,
     MOODS.golden.bloomThreshold
   );
   composer.addPass(bloomPass);
-  const outputPass = new OutputPass();
-  composer.addPass(outputPass);
-
-  // Procedural Atmospheric Sky Dome
-  const sky = new Sky();
-  sky.scale.setScalar(1200);
-  scene.add(sky);
+  composer.addPass(new OutputPass());
 
   // Lights
-  const hemiLight = new THREE.HemisphereLight(0xffd7a8, 0x3b352c, 1.05);
+  const hemiLight = new THREE.HemisphereLight(0xffd2a4, 0x2b251e, 0.48);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffc88a, 3.6);
+  const sunLight = new THREE.DirectionalLight(0xffc688, 2.3);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 260;
-  const sSize = 56;
+  sunLight.shadow.camera.far = 220;
+  const sSize = 44;
   sunLight.shadow.camera.left = -sSize;
   sunLight.shadow.camera.right = sSize;
   sunLight.shadow.camera.top = sSize;
   sunLight.shadow.camera.bottom = -sSize;
-  sunLight.shadow.bias = -0.0008;
-  sunLight.shadow.normalBias = 0.08;
+  sunLight.shadow.bias = -0.0007;
+  sunLight.shadow.normalBias = 0.06;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
   const sunDir = new THREE.Vector3();
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
-  let envRT = null;
+  const hdrLoader = new HDRLoader();
+  const hdriCache = {};
 
-  // Track + Environment + Particles + Audio
+  ui.setLoadProgress?.(0.08, 'Loading Ferrari 458 Italia PBR...');
+  await preloadCarAssets((p, msg) => ui.setLoadProgress?.(p, msg));
+
+  ui.setLoadProgress?.(0.62, 'Building photogrammetry circuit...');
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const track = createTrack(scene, maxAniso);
   const fx = new EffectsManager(scene);
   const audio = new RaceAudio();
 
-  function bakeEnvironment(mood) {
+  async function applyMood(key) {
+    const mood = MOODS[key];
+    if (!mood) return;
+
+    if (!hdriCache[key]) {
+      const hdrTex = await hdrLoader.loadAsync(mood.hdri);
+      hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+      const envRT = pmrem.fromEquirectangular(hdrTex);
+      hdriCache[key] = { bg: hdrTex, env: envRT.texture };
+    }
+
+    const { bg, env } = hdriCache[key];
+    scene.background = bg;
+    scene.environment = env;
+    scene.backgroundIntensity = mood.bgIntensity;
+    scene.environmentIntensity = mood.envIntensity;
+
     const phi = THREE.MathUtils.degToRad(90 - mood.elevation);
     const theta = THREE.MathUtils.degToRad(mood.azimuth);
     sunDir.setFromSphericalCoords(1, phi, theta);
 
-    const su = sky.material.uniforms;
-    su.sunPosition.value.copy(sunDir).multiplyScalar(500);
-    su.rayleigh.value = mood.rayleigh;
-    su.mieCoefficient.value = mood.mieCoefficient;
-    su.mieDirectionalG.value = mood.mieDirectionalG;
-    if (su.cloudCoverage) su.cloudCoverage.value = mood.cloudCoverage;
-    if (su.cloudDensity) su.cloudDensity.value = mood.cloudDensity;
-
-    // Bake sky into PMREM for photorealistic car clearcoat & glass reflections
-    const envScene = new THREE.Scene();
-    const skyClone = sky.clone();
-    skyClone.material = sky.material.clone();
-    if (skyClone.material.uniforms.showSunDisc) skyClone.material.uniforms.showSunDisc.value = 0;
-    envScene.add(skyClone);
-    const groundBounce = new THREE.Mesh(
-      new THREE.PlaneGeometry(400, 400),
-      new THREE.MeshBasicMaterial({ color: mood.hemiGround })
-    );
-    groundBounce.rotation.x = -Math.PI / 2;
-    groundBounce.position.y = -4;
-    envScene.add(groundBounce);
-
-    const nextRT = pmrem.fromScene(envScene, 0.03);
-    if (envRT) envRT.dispose();
-    envRT = nextRT;
-    scene.environment = envRT.texture;
-    skyClone.material.dispose();
-    groundBounce.geometry.dispose();
-    groundBounce.material.dispose();
-
-    // Update lights & fog
     sunLight.color.setHex(mood.sunColor);
     sunLight.intensity = mood.sunIntensity;
     hemiLight.color.setHex(mood.hemiSky);
@@ -216,7 +189,7 @@ export function initGame(ui) {
     bloomPass.strength = mood.bloomStrength;
     bloomPass.threshold = mood.bloomThreshold;
     track.setLampIntensity(mood.lampIntensity);
-    racers.forEach((r) => r.car.setHeadlightIntensity(r.isPlayer ? mood.headlightIntensity : mood.headlightIntensity * 0.1));
+    racers.forEach((r) => r.car.setHeadlightIntensity(r.isPlayer ? mood.headlightIntensity : mood.headlightIntensity * 0.14));
   }
 
   // Create 4 Racers (1 player + 3 competitive AI)
@@ -320,7 +293,9 @@ export function initGame(ui) {
 
   let currentMoodKey = 'golden';
   placeOnGrid();
-  bakeEnvironment(MOODS[currentMoodKey]);
+  ui.setLoadProgress?.(0.84, 'Baking photographic HDR sky...');
+  await applyMood(currentMoodKey);
+  ui.setLoadProgress?.(1.0, 'Ready!');
 
   // Game State Machine: 'menu' | 'countdown' | 'racing' | 'paused' | 'finished'
   let mode = 'menu';
@@ -821,18 +796,18 @@ export function initGame(ui) {
       return;
     }
 
-    const dist = camMode === 1 ? 5.6 : 6.9 + speedRatio * 1.35 + (player.nitroActive ? 0.85 : 0);
-    const height = camMode === 1 ? 1.92 : 2.38 + speedRatio * 0.28;
+    const dist = camMode === 1 ? 5.1 : 6.1 + speedRatio * 1.25 + (player.nitroActive ? 0.85 : 0);
+    const height = camMode === 1 ? 1.65 : 2.02 + speedRatio * 0.26;
     const desiredPos = new THREE.Vector3(
       player.pos.x - fwdX * dist,
-      player.pos.y + height - player.pitch * 2.5,
+      player.pos.y + height - player.pitch * 2.4,
       player.pos.z - fwdZ * dist
     );
-    camPos.lerp(desiredPos, Math.min(1, dt * (camMode === 1 ? 11 : 7.5)));
+    camPos.lerp(desiredPos, Math.min(1, dt * (camMode === 1 ? 11 : 7.8)));
     const desiredLook = new THREE.Vector3(
-      player.pos.x + fwdX * 9.0,
-      player.pos.y + 0.96,
-      player.pos.z + fwdZ * 9.0
+      player.pos.x + fwdX * 8.5,
+      player.pos.y + 0.92,
+      player.pos.z + fwdZ * 8.5
     );
     camLook.lerp(desiredLook, Math.min(1, dt * 11));
 
@@ -878,6 +853,7 @@ export function initGame(ui) {
       audio.update(0, 0, 1, 0, false, false);
     } else if (mode === 'paused') {
       audio.update(0, 0, 1, 0, false, false);
+      return;
     }
 
     updateSunFollow();
@@ -932,10 +908,11 @@ export function initGame(ui) {
       player.paint = p;
       player.car.setPaint(p);
     },
-    setMood: (key) => {
+    setMood: async (key) => {
       if (!MOODS[key]) return;
       currentMoodKey = key;
-      bakeEnvironment(MOODS[key]);
+      if (!hdriCache[key]) ui.showToast(`Loading ${MOODS[key].label} sky...`);
+      await applyMood(key);
     },
     cycleCamera: () => {
       camMode = (camMode + 1) % CAM_NAMES.length;
